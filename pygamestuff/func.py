@@ -222,6 +222,10 @@ class Pos(collections.namedtuple('Pos', ['x', 'y'])):
 				return Vec(x - x2, y - y2)
 		return NotImplemented
 
+	@staticmethod
+	def lerp(t, a, b):
+		return Pos(*(Vec(*a) * (1 - t) + Vec(*b) * t))
+
 class Vec(collections.namedtuple('Pos', ['x', 'y'])):
 	def __add__(self, that):
 		x,y = self
@@ -240,6 +244,16 @@ class Vec(collections.namedtuple('Pos', ['x', 'y'])):
 			case Pos(x = x2, y = y2):
 				return Pos(x - x2, y - y2)
 		return NotImplemented
+
+	def __mul__(self, that):
+		x,y = self
+		match that:
+			case float():
+				return Vec(x * that, y * that)
+		return NotImplemented
+
+	def __div__(self, that):
+		return self * (1 / that)
 
 class Anchor:
 	@property
@@ -274,9 +288,6 @@ class Object:
 	def draw(self, surface):
 		pass
 
-	def update(self):
-		pass
-
 	@property
 	def pos(self):
 		return self.anchor.pos
@@ -296,10 +307,6 @@ class ContainerObject(Object):
 	def draw(self, surface):
 		for child in self.children:
 			child.draw(surface)
-
-	def update(self):
-		for child in self.children:
-			child.update()
 
 class Stack(ContainerObject):
 	def __init__(self, anchor, retvar, args):
@@ -342,6 +349,21 @@ class StackFrame(Object):
 
 	def height(self):
 		return 25 + 15 * len(self.variables)
+
+class LinearAnimAnchor(Anchor):
+	def __init__(self, begin, end):
+		self.begin = begin
+		self.end = end
+
+	@property
+	def pos(self):
+		return Pos.lerp(self.t, self.begin.pos, self.end.pos)
+
+	def update(self):
+		if self.t < 1:
+			self.t += 0.01
+		else:
+			self.t = 1
 
 pygame.init()
 

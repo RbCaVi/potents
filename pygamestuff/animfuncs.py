@@ -2,14 +2,20 @@ import weakref
 import threading
 import contextlib
 
-objs = weakref.WeakValueDictionary()
-anims = weakref.WeakValueDictionary()
+objs = {}
+anims = {}
 
 def addObject(obj):
 	objs[id(obj)] = obj
 
+def removeObject(obj):
+	del objs[id(obj)]
+
 def addAnim(anim):
 	anims[id(anim)] = anim
+
+def removeAnim(anim):
+	del anims[id(anim)]
 
 def createFrame(pos):
 	pass
@@ -32,17 +38,17 @@ def awaitAnim():
 stack = None
 
 class Stack:
-	chldren: list[Frame]
+	chlidren: list[Frame]
 
 	@property
 	def top(self):
 		return self.children[-1]
 
 	def push(self, frame):
-		pass
+		self.children.append(frame)
 
 	def pop(self):
-		pass
+		removeObject(self.children.pop())
 	
 
 class Frame(Object):
@@ -50,18 +56,28 @@ class Frame(Object):
 	anchor: Anchor
 
 	def addvar(self, name):
-		pass
+		variables[name] = Variable()
 
-	def draw(self):
+	def draw(self, surface):
 		pass
+		# draw each variable and set its position so arrows can be drawn
 
 class Variable:
-	anchor: Anchor
+	pos: Pos
 	value: Any
+
+	def draw(self, surface, pos):
+		self.pos = pos
+		surface.blit(font.render(str(val), True, (0, 0, 0)), ptr + (100, 0))
 
 class Anim:
 	def update(self):
-		pass
+		return True # done
+
+def updateanims():
+	for anim in anims.values():
+		if anim.update():
+			removeAnim(anim)
 
 def op_add(out, a, b):
 	pass

@@ -18,33 +18,33 @@ def myreceive(sock):
   return data
 
 # $mypwd = ConvertTo-SecureString -String 'passypass' -Force -AsPlainText
-# $certname = "Robert Vail"    ## Replace {certificateName}
+# $certname = "baivali"    ## Replace {certificateName}
 # $cert = New-SelfSignedCertificate -Subject "CN=$certname" -CertStoreLocation "Cert:\CurrentUser\My" -KeyExportPolicy Exportable -KeySpec Signature -KeyLength 2048 -KeyAlgorithm RSA -HashAlgorithm SHA256
-# Export-PfxCertificate -Cert $cert -FilePath "C:\Users\Mr.tech\Desktop\$certname.pfx" -Password $mypwd   ## Specify your preferred location
+# Export-PfxCertificate -Cert $cert -FilePath "C:\Users\bvh\Desktop\$certname.pfx" -Password $mypwd   ## Specify your preferred location
 
-with open('C:\\Users\\Mr.tech\\Desktop\\Robert Vail.pfx', 'rb') as f:
+with open('C:\\Users\\bvh\\Desktop\\baivali.pfx', 'rb') as f:
   pfx = pkcs12.load_pkcs12(f.read(), b'passypass')
 
-with open("C:\\Users\\Mr.tech\\Desktop\\Robert Vail.pem", 'wb') as f2:
+with open("C:\\Users\\bvh\\Desktop\\baivali.pem", 'wb') as f2:
   f2.write(pfx.key.private_bytes(Encoding.PEM, PrivateFormat.TraditionalOpenSSL, NoEncryption()))
   f2.write(pfx.cert.certificate.public_bytes(Encoding.PEM))
   if pfx.additional_certs:
     for _cert in pfx.additional_certs:
       f2.write(_cert.certificate.public_bytes(Encoding.PEM))
 
-# $certname = "Robert Vail"    ## Replace {certificateName}
+# $certname = "baivali"    ## Replace {certificateName}
 # $cert = New-SelfSignedCertificate -Subject "CN=$certname" -CertStoreLocation "Cert:\CurrentUser\My" -KeyExportPolicy Exportable -KeySpec Signature -KeyLength 2048 -KeyAlgorithm RSA -HashAlgorithm SHA256
-# Export-Certificate -Cert $cert -FilePath "C:\Users\Mr.tech\Desktop\$certname.pfx"   ## Specify your preferred location
+# Export-Certificate -Cert $cert -FilePath "C:\Users\bvh\Desktop\$certname.pfx"   ## Specify your preferred location
 
-#with open("C:\\Users\\Mr.tech\\Desktop\\Robert Vail.cer", 'rb') as f:
-  #with open("C:\\Users\\Mr.tech\\Desktop\\Robert Vail.pem", 'w') as f2:
+#with open("C:\\Users\\bvh\\Desktop\\baivali.cer", 'rb') as f:
+  #with open("C:\\Users\\bvh\\Desktop\\baivali.pem", 'w') as f2:
     #f2.write(ssl.DER_cert_to_PEM_cert(f.read()))
 
 def getcontext():
   context = ssl.create_default_context()
   context.check_hostname = False
   context.verify_mode = ssl.VerifyMode.CERT_NONE
-  context.load_cert_chain("C:\\Users\\Mr.tech\\Desktop\\Robert Vail.pem")
+  context.load_cert_chain("C:\\Users\\bvh\\Desktop\\baivali.pem")
   return context
 
 NEEDINPUT = 10

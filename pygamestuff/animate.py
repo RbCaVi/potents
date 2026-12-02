@@ -23,7 +23,7 @@ while True:
 		pass # update animations
 		if True: # animations are completed
 			animfuncs.animlock.release()
-			animfuncs.renderlock.release()
+			animfuncs.renderlock.release() # let the animation thread continue
 			animfuncs.renderlock.acquire()
 	display.fill((255, 255, 255))
 	for obj in objs.values():
