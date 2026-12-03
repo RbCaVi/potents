@@ -9,6 +9,7 @@ import json
 hostname = "localhost"
 serverPort = 8001
 
+# multiplexed-pages.json should be a dictionary of path prefix to host
 with open('multiplexed-pages.json') as f:
     mapping = json.load(f)
 
