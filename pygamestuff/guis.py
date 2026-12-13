@@ -239,6 +239,28 @@ class GuiEntry(GuiObject):
 		else:
 			self.text += event.unicode
 
+class GuiToggle(GuiObject):
+	def __init__(self, offcolor, oncolor, slidecolor, size, slidesize):
+		self.size = size
+		self.slidesize = slidesize
+		self.offcolor = offcolor
+		self.oncolor = oncolor
+		self.slidecolor = slidecolor
+		self.state = False
+		self.padding = (self.size[1] - self.slidesize[1]) / 2
+
+	def draw(self, surface, pos):
+		pygame.draw.rect(surface, self.oncolor if self.state else self.offcolor, (pos, self.size))
+		pygame.draw.rect(surface, self.slidecolor, ((pos[0] + self.size[0] - self.padding - self.slidesize[0] if self.state else pos[0] + self.padding, pos[1] + self.padding), self.slidesize))
+
+	def mousecapture(self, button, pos):
+		if button == 1 and pygame.Rect((0, 0), self.size).collidepoint(pos):
+			return True
+		return None
+
+	def mousedown(self, capture, button, pos):
+		self.state = not self.state
+
 import pygame
 import pygame.locals
 import sys
@@ -256,6 +278,7 @@ top = GuiGroup([
 	((200, 100), slider),
 	((200, 150), GuiEntry((100, 20), pygame.font.SysFont(None, 20), (0, 0, 0), (200, 200, 200))),
 	((100, 300), slider),
+	((300, 200), GuiToggle((200, 200, 200), (200, 200, 200), (100, 100, 100), (45, 25), (15, 15))),
 ])
 
 doubleclickdelay = 1
