@@ -143,9 +143,9 @@ class GuiHSlider(GuiObject):
 		self.sliderheight = sliderheight
 		self.color1 = color1
 		self.color2 = color2
-		self.slidepos = 0
+		self.sliderpos = 0
 		self.pressed = False
-		self.slideposunclamped = 0
+		self.sliderposunclamped = 0
 		self.click1time = 0
 
 	def draw(self, surface, pos):
@@ -154,13 +154,13 @@ class GuiHSlider(GuiObject):
 			(self.slidelength + self.sliderwidth, self.slidewidth)
 		))
 		pygame.draw.rect(surface, self.color2, (
-			(pos[0] + self.slidepos, pos[1]),
+			(pos[0] + self.sliderpos, pos[1]),
 			(self.sliderwidth, self.sliderheight)
 		))
 
 	def mousecapture(self, button, pos):
 		if button == 1:
-			if pygame.Rect((self.slidepos, 0), (self.sliderwidth, self.sliderheight)).collidepoint(pos):
+			if pygame.Rect((self.sliderpos, 0), (self.sliderwidth, self.sliderheight)).collidepoint(pos):
 				return 1
 			if pygame.Rect((0, self.sliderheight / 2 - self.slidewidth / 2), (self.slidelength + self.sliderwidth, self.slidewidth)).collidepoint(pos):
 				return 2
@@ -169,19 +169,19 @@ class GuiHSlider(GuiObject):
 	def mousedown(self, capture, button, pos):
 		if capture == 1:
 			self.pressed = True
-			self.slideposunclamped = self.slidepos
+			self.sliderposunclamped = self.sliderpos
 		if capture == 2:
 			now = time.time()
 			if now - self.click1time < doubleclickdelay:
 				self.pressed = True
-				self.slideposunclamped = self.slidepos = max(0, min(self.slidelength, pos[0] - self.sliderwidth / 2))
+				self.sliderposunclamped = self.sliderpos = max(0, min(self.slidelength, pos[0] - self.sliderwidth / 2))
 			else:
 				self.click1time = now
 
 	def mousemove(self, dpos):
 		if self.pressed:
-			self.slideposunclamped += dpos[0]
-			self.slidepos = max(0, min(self.slidelength, self.slideposunclamped))
+			self.sliderposunclamped += dpos[0]
+			self.sliderpos = max(0, min(self.slidelength, self.sliderposunclamped))
 
 	def mouseup(self, button):
 		if button == 1:
@@ -194,13 +194,12 @@ class GuiHSlider(GuiObject):
 
 	def scroll(self, capture, dpos):
 		if not self.pressed:
-			self.slideposunclamped -= dpos[0]
-			self.slidepos = max(0, min(self.slidelength, self.slideposunclamped))
+			self.sliderposunclamped -= dpos[0]
+			self.sliderpos = max(0, min(self.slidelength, self.sliderposunclamped))
 
 class GuiEntry(GuiObject):
-	def __init__(self, width, height, font, color, bordercolor):
-		self.width = width
-		self.height = height
+	def __init__(self, size, font, color, bordercolor):
+		self.size = size
 		self.font = font
 		self.color = color
 		self.bordercolor = bordercolor
@@ -209,20 +208,20 @@ class GuiEntry(GuiObject):
 	def draw(self, surface, pos):
 		pygame.draw.rect(surface, self.bordercolor, (
 			(pos[0], pos[1]),
-			(self.width, self.height)
+			self.size
 		), width = 1)
 		text = self.font.render(self.text, True, self.color)
 		surface.blit(text, (pos[0], pos[1]))
 		if kbcaptured(self):
 			pygame.draw.line(surface, self.bordercolor, 
 				(pos[0] + text.width, pos[1]),
-				(pos[0] + text.width, pos[1] + self.height),
+				(pos[0] + text.width, pos[1] + self.size[1]),
 				width = 1
 			)
 
 	def mousecapture(self, button, pos):
 		if button == 1:
-			if pygame.Rect((0, 0), (self.width, self.height)).collidepoint(pos):
+			if pygame.Rect((0, 0), self.size).collidepoint(pos):
 				return 1
 		return None
 
@@ -248,12 +247,15 @@ import time
 
 pygame.font.init()
 
+slider = GuiHSlider(200, 6, 15, 30, (100, 100, 100), (200, 200, 200))
+
 top = GuiGroup([
 	((100, 100), GuiRect((0, 255, 0), (100, 100))),
 	((100, 200), GuiRect((255, 0, 0), (100, 100))),
 	((200, 200), GuiButton((255, 0, 0), (255, 255, 0), (100, 100))),
-	((200, 100), GuiHSlider(200, 6, 15, 30, (100, 100, 100), (200, 200, 200))),
-	((200, 150), GuiEntry(100, 20, pygame.font.SysFont(None, 20), (0, 0, 0), (200, 200, 200))),
+	((200, 100), slider),
+	((200, 150), GuiEntry((100, 20), pygame.font.SysFont(None, 20), (0, 0, 0), (200, 200, 200))),
+	((100, 300), slider),
 ])
 
 doubleclickdelay = 1
