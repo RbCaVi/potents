@@ -10,6 +10,7 @@ import math
 import collections
 import numpy
 from ctypes import *
+import time
 
 import contextlib
 
@@ -120,42 +121,42 @@ class VertexArray(collections.namedtuple('VertexArray', ['name'])):
     self._last = None
     return False
 
-class VertexBuffer(collections.namedtuple('VertexBuffer', ['name', 'size'])):
+class VertexBuffer(collections.namedtuple('VertexBuffer', ['name', 'size', 'dtype'])):
   # create an array buffer
   # pre "set" the stride (floats per vertex / instance)
   # because i think usually you would want to have
   # all the attributes stored in an array have the same stride
   # returns an array object
   @staticmethod
-  def new(size): # size is the number of floats in a vertex
+  def new(size, dtype = c_float): # size is the number of floats in a vertex
     name = glGenBuffers(1)
-    return VertexBuffer(name, size)
+    return VertexBuffer(name, size, dtype)
 
   @staticmethod
-  def new_data(data, kind = GL_STATIC_DRAW): # load data at construction
+  def new_data(data, kind = GL_STATIC_DRAW, dtype = c_float): # load data at construction
     count,size = data.shape
-    return VertexBuffer.new(size).loadFloatArray(data, kind)
+    return VertexBuffer.new(size, dtype).loadArray(data, kind)
 
   # allocate the memory for it but don't put any data
-  def declareFloatArray(self, count, kind = GL_STATIC_DRAW):
+  def declareArray(self, count, kind = GL_STATIC_DRAW):
     self.bind()
-    glBufferData(GL_ARRAY_BUFFER, count * self.size * sizeof(c_float), None, kind)
+    glBufferData(GL_ARRAY_BUFFER, count * self.size * sizeof(self.dtype), None, kind)
     return self
 
   # load a 2d numpy array of floats into an array buffer
   # it must have the same number of floats per vertex
-  def loadFloatArray(self, data, kind = GL_STATIC_DRAW):
+  def loadArray(self, data, kind = GL_STATIC_DRAW):
     count,size = data.shape
     assert self.size == size
     self.bind()
-    glBufferData(GL_ARRAY_BUFFER, count * self.size * sizeof(c_float), data.flatten(), kind)
+    glBufferData(GL_ARRAY_BUFFER, count * self.size * sizeof(self.dtype), data.flatten(), kind)
     return self
 
   # set a vertex attribute
   # returns an attribute object
   def applyvd(self, attr, size, offset):
     self.bind()
-    glVertexAttribPointer(attr, size, GL_FLOAT, False, self.size * sizeof(c_float), c_void_p(offset * sizeof(c_float)))
+    glVertexAttribPointer(attr, size, GL_FLOAT, False, self.size * sizeof(self.dtype), c_void_p(offset * sizeof(self.dtype)))
     attr = VertexAttribute(self, attr)
     attr.enable()
     return attr
@@ -339,7 +340,7 @@ writeonly restrict buffer Pos2 {
   vec3 pos2[];
 };
 
-vec3 calcforce(vec3 pos1, vec3 pos2, float strength) {
+vec3 calcattr(vec3 pos1, vec3 pos2, float strength) {
   vec3 disp = pos1 - pos2;
   float dist = length(disp);
   if (dist < 0.0001) {
@@ -350,8 +351,18 @@ vec3 calcforce(vec3 pos1, vec3 pos2, float strength) {
   if (isnan(fattr) || isinf(fattr)) {
     fattr = 0;
   }
+  return cs * strength * fattr * dir;
+}
+
+vec3 calcrep(vec3 pos1, vec3 pos2) {
+  vec3 disp = pos1 - pos2;
+  float dist = length(disp);
+  if (dist < 0.0001) {
+    return vec3(0);
+  }
+  vec3 dir = disp / dist;
   float frep = 1 / (dist * dist);
-  return (cs * strength * fattr + cr * frep) * dir;
+  return cr * frep * dir;
 }
 
 void main() {
@@ -363,7 +374,8 @@ void main() {
   vec3 pos = pos1[i];
   for (uint j = 0; j < size; j++) {
     vec3 posj = pos1[j];
-    pos += calcforce(posi, posj, edgestrength[i * size + j]);
+    pos += calcattr(posi, posj, edgestrength[i * size + j]);
+    pos += calcrep(posi, posj);
   }
   pos2[i] = pos;
 }
@@ -377,7 +389,7 @@ layout(local_size_x = 128) in;
 uniform int size;
 
 readonly restrict buffer Edges {
-  vec2 edges[];
+  ivec2 edges[];
 };
 
 readonly restrict buffer Pos {
@@ -399,18 +411,23 @@ void main() {
   if (i >= size) {
     return;
   }
-  edgepos[i].start = pos[int(floor(edges[i].x + 0.5))];
-  edgepos[i].end = pos[int(floor(edges[i].y + 0.5))];
+  edgepos[i].start = pos[edges[i].x];
+  edgepos[i].end = pos[edges[i].y];
 }
 """
 
 def run(vertices, graph, kinds, renderstate):
+  print(f'recieved {len(vertices)} vertices')
+  tick = len(vertices) // 40
+  start = time.time()
   # create a mask of which edges have attraction forces applied
   # and a list of edges
   edgestrengthdata = numpy.full((len(graph), len(graph)), 0, dtype = numpy.float32)
   edges = []
   edgekinds = []
-  for i in graph:
+  for n,i in enumerate(graph):
+    if n % tick == 0:
+      print(f'processed {n} vertices ({time.time() - start} s)')
     for j in graph[i]:
       if i == j:
         continue
@@ -418,6 +435,8 @@ def run(vertices, graph, kinds, renderstate):
       edgestrengthdata[j, i] += 1
       edges.append((i, j))
       edgekinds.append(graph[i][j])
+
+  print(f'created edge data with {len(edges)} edges ({time.time() - start} s)')
 
   edges = numpy.array(edges, dtype = numpy.int32).reshape((len(edges), 2))
   edgekinds = numpy.array(edgekinds, dtype = numpy.int32).reshape((len(edges), 1))
@@ -493,7 +512,7 @@ def run(vertices, graph, kinds, renderstate):
     edgeprogram.bindssb("Pos", 1)
     edgeprogram.bindssb("EdgePos", 5)
 
-    edgesbuffer = VertexBuffer.new_data(edges.astype(numpy.float32))
+    edgesbuffer = VertexBuffer.new_data(edges, dtype = c_int)
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, edgesbuffer.name)
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, edgedata.name)
 
@@ -511,16 +530,16 @@ def run(vertices, graph, kinds, renderstate):
 
   transform = glm.scale(glm.vec3(0.2, 0.2, 0.2)) * glm.rotate(0.5, glm.vec3(0, 0, 1)) # current transform
 
-  poss1.declareFloatArray(len(pos), GL_DYNAMIC_DRAW)
-  poss2.loadFloatArray(numpy.concatenate((
+  poss1.declareArray(len(pos), kind = GL_DYNAMIC_DRAW)
+  poss2.loadArray(numpy.concatenate((
     pos,
     pos[:, 1, numpy.newaxis],
-  ), axis = 1), GL_DYNAMIC_DRAW)
-  edgedata.declareFloatArray(len(edges), GL_DYNAMIC_DRAW)
-  edgekindsdata.loadFloatArray(numpy.concatenate((
+  ), axis = 1), kind = GL_DYNAMIC_DRAW)
+  edgedata.declareArray(len(edges), kind = GL_DYNAMIC_DRAW)
+  edgekindsdata.loadArray(numpy.concatenate((
     edgekinds.astype(numpy.float32),
-  ), axis = 1), GL_DYNAMIC_DRAW)
-  nodekinds.loadFloatArray(kinds[:, numpy.newaxis].astype(numpy.float32), GL_DYNAMIC_DRAW)
+  ), axis = 1), kind = GL_DYNAMIC_DRAW)
+  nodekinds.loadArray(kinds[:, numpy.newaxis].astype(numpy.float32), kind = GL_DYNAMIC_DRAW)
 
   while True:
     screen.fill((0, 0, 0))
@@ -583,13 +602,18 @@ def run(vertices, graph, kinds, renderstate):
         poss1.bind()
         savedpos = glGetBufferSubData(GL_ARRAY_BUFFER, pressedi * 4 * sizeof(c_float), 3 * sizeof(c_float)).view('f')
 
-    # compute forces on vertices
-    with forceprogram:
-      setint(forceprogram.uniform('size'), len(pos))
+    for _ in range(20):
+      # compute forces on vertices
+      with forceprogram:
+        setint(forceprogram.uniform('size'), len(pos))
 
-      glDispatchCompute(len(pos) // 128 + 1, 1, 1)
+        glDispatchCompute(len(pos) // 128 + 1, 1, 1)
 
-      glMemoryBarrier(GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT) # make sure the changes are visible
+        glMemoryBarrier(GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT) # make sure the changes are visible
+
+      poss2,poss1 = poss1,poss2 # swap position buffers
+      glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, poss1.name)
+      glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, poss2.name)
 
     # mouse position and mouse movement
     mpos = glm.vec2(pygame.mouse.get_pos()) / size * 2 - 1
