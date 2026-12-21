@@ -119,8 +119,12 @@ def classify2(state):
     return 1
   return 0
 
-file,regioni,indexes = 'input10', 1, [0, 2, 5]
-file,regioni,indexes = 'input10-3', 0, [0, 1, 2]
+#file,regioni,indexes = 'input10', 0, [0, 1, 2]
+file,regioni,indexes = 'input10', 4, [0, 1]
+#file,regioni,indexes = 'input10', 4, [0]
+#file,regioni,indexes = 'input10', 1, [0, 2, 5]
+#file,regioni,indexes = 'input10-3', 0, [0, 1, 2]
+#file,regioni,indexes = 'input10-3', 1, [0, 1, 2, 3, 4]
 
 with open(f'C:\\Users\\bvh\\Downloads\\{file}') as f:
   data = f.read()
@@ -142,20 +146,20 @@ vertices,graph = toindexes(fullgraph)
 
 kinds = classify(fullgraph, classify1)
 
-collapsedgraph = collapse(fullgraph)
-cvertices,cgraph = toindexes(collapsedgraph)
+#collapsedgraph = collapse(fullgraph)
+#cvertices,cgraph = toindexes(collapsedgraph)
 
-ckinds = classify(collapsedgraph, classify2)
+#ckinds = classify(collapsedgraph, classify2)
 
 #print(vertices, graph, kinds)
 #print(cvertices, cgraph, ckinds)
 
-import pggraphsparse as pggraph
+import pggraph
 pggraph.cs = 0.05
 pggraph.l = 0.3
 pggraph.cr = 0.012
 
 if True:
-  pggraph.run(vertices, graph, kinds, renderstate)
+  pggraph.run(vertices, graph, kinds, renderstate, sparse = True)
 else:
-  pggraph.run(cvertices, cgraph, ckinds, renderstate2)
+  pggraph.run(cvertices, cgraph, ckinds, renderstate2, sparse = True)

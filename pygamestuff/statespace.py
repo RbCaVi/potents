@@ -171,7 +171,7 @@ ckinds = classify(collapsedgraph, classify2)
 
 import pggraph
 
-if True:
+if False:
   pggraph.run(vertices, graph, kinds, renderstate)
 else:
   pggraph.run(cvertices, cgraph, ckinds, renderstate2)

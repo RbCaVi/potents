@@ -381,6 +381,77 @@ void main() {
 }
 """
 
+forcecomputesparse = """
+#version 430
+
+layout(local_size_x = 128) in;
+
+uniform float cs;
+uniform float cr;
+uniform float l;
+
+uniform int size;
+
+readonly restrict buffer EdgeDest {
+  int edgedest[][32];
+};
+
+readonly restrict buffer EdgeStrength {
+  float edgestrength[][32];
+};
+
+readonly restrict buffer Pos1 {
+  vec3 pos1[];
+};
+
+writeonly restrict buffer Pos2 {
+  vec3 pos2[];
+};
+
+vec3 calcattr(vec3 pos1, vec3 pos2, float strength) {
+  vec3 disp = pos1 - pos2;
+  float dist = length(disp);
+  if (dist < 0.0001) {
+    return vec3(0);
+  }
+  vec3 dir = disp / dist;
+  float fattr = -clamp(log(dist / l), -1, 1);
+  if (isnan(fattr) || isinf(fattr)) {
+    fattr = 0;
+  }
+  return cs * strength * fattr * dir;
+}
+
+vec3 calcrep(vec3 pos1, vec3 pos2) {
+  vec3 disp = pos1 - pos2;
+  float dist = length(disp);
+  if (dist < 0.0001) {
+    return vec3(0);
+  }
+  vec3 dir = disp / dist;
+  float frep = 1 / (dist * dist);
+  return cr * frep * dir;
+}
+
+void main() {
+  uint i = gl_GlobalInvocationID.x;
+  if (i >= size) {
+    return;
+  }
+  vec3 posi = pos1[i];
+  vec3 pos = pos1[i];
+  for (uint j = 0; j < 32; j++) {
+    vec3 posj = pos1[edgedest[i][j]];
+    pos += calcattr(posi, posj, edgestrength[i][j]);
+  }
+  for (uint j = 0; j < size; j++) {
+    vec3 posj = pos1[j];
+    pos += calcrep(posi, posj);
+  }
+  pos2[i] = pos;
+}
+"""
+
 edgecompute = """
 #version 430
 
@@ -416,13 +487,18 @@ void main() {
 }
 """
 
-def run(vertices, graph, kinds, renderstate):
+def run(vertices, graph, kinds, renderstate, sparse = False):
   print(f'recieved {len(vertices)} vertices')
   tick = len(vertices) // 40
   start = time.time()
   # create a mask of which edges have attraction forces applied
   # and a list of edges
-  edgestrengthdata = numpy.full((len(graph), len(graph)), 0, dtype = numpy.float32)
+  if sparse:
+    degreedata = numpy.full(len(graph), 0, dtype = numpy.int32)
+    edgedestdata = numpy.full((len(graph), 32), -1, dtype = numpy.int32)
+    edgestrengthdata = numpy.full((len(graph), 32), 0, dtype = numpy.float32)
+  else:
+    edgestrengthdata = numpy.full((len(graph), len(graph)), 0, dtype = numpy.float32)
   edges = []
   edgekinds = []
   for n,i in enumerate(graph):
@@ -431,8 +507,20 @@ def run(vertices, graph, kinds, renderstate):
     for j in graph[i]:
       if i == j:
         continue
-      edgestrengthdata[i, j] += 1
-      edgestrengthdata[j, i] += 1
+
+      if sparse:
+        if not numpy.isin(i, edgedestdata[j]):
+          edgedestdata[j][degreedata[j]] = i
+          degreedata[j] += 1
+        if not numpy.isin(j, edgedestdata[i]):
+          edgedestdata[i][degreedata[i]] = j
+          degreedata[i] += 1
+        edgestrengthdata[i][numpy.nonzero(numpy.equal(edgedestdata[i], j))] += 1
+        edgestrengthdata[j][numpy.nonzero(numpy.equal(edgedestdata[j], i))] += 1
+      else:
+        edgestrengthdata[i, j] += 1
+        edgestrengthdata[j, i] += 1
+
       edges.append((i, j))
       edgekinds.append(graph[i][j])
 
@@ -457,7 +545,10 @@ def run(vertices, graph, kinds, renderstate):
   nodeprogram = compileprogram(nodevert, nodefrag)
   arrowprogram = compileprogram(arrowvert, arrowfrag)
   bgprogram = compileprogram(bgvert, bgfrag)
-  forceprogram = compilecomputeprogram(forcecompute)
+  if sparse:
+    forceprogram = compilecomputeprogram(forcecomputesparse)
+  else:
+    forceprogram = compilecomputeprogram(forcecompute)
   edgeprogram = compilecomputeprogram(edgecompute)
 
   with nodeprogram:
@@ -502,10 +593,16 @@ def run(vertices, graph, kinds, renderstate):
 
     forceprogram.bindssb("Pos1", 0)
     forceprogram.bindssb("Pos2", 1)
+    if sparse:
+      forceprogram.bindssb("EdgeDest", 4)
     forceprogram.bindssb("EdgeStrength", 2)
 
     edgestrength = VertexBuffer.new_data(edgestrengthdata)
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, edgestrength.name)
+
+    if sparse:
+      edgedest = VertexBuffer.new_data(edgedestdata, dtype = c_int)
+      glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, edgedest.name)
 
   with edgeprogram:
     edgeprogram.bindssb("Edges", 3)
