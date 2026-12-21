@@ -120,13 +120,13 @@ def classify2(state):
   return 0
 
 #file,regioni,indexes = 'input10', 0, [0, 1, 2]
-file,regioni,indexes = 'input10', 4, [0, 1]
+#file,regioni,indexes = 'input10', 4, [0, 1]
 #file,regioni,indexes = 'input10', 4, [0]
-#file,regioni,indexes = 'input10', 1, [0, 2, 5]
+file,regioni,indexes = 'input10', 1, [0, 2, 5]
 #file,regioni,indexes = 'input10-3', 0, [0, 1, 2]
 #file,regioni,indexes = 'input10-3', 1, [0, 1, 2, 3, 4]
 
-with open(f'C:\\Users\\bvh\\Downloads\\{file}') as f:
+with open(f'data/{file}') as f:
   data = f.read()
 
 regions = data.split('\n\n')
