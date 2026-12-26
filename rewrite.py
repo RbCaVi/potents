@@ -1,6 +1,7 @@
 # tree rewriting and equality
 
 import collections
+from lark import Lark, Transformer, v_args
 
 # node - fully specified labelled node
 # list - fully specified list node
@@ -35,6 +36,12 @@ import collections
 # applies a function to each of a node's direct children
 # returns the modified tree
 # does not modify `self`
+
+# syntax
+# node: IDENT ( tree* ) | IDENT
+# list: [ tree* ]
+# sublist: $ IDENT { tree* }
+# wildcard: $ IDENT
 
 import functools
 
@@ -204,40 +211,57 @@ def substitute_all(pattern, replacement, tree):
 		return replacement.substitute(groups)
 	return tree
 
-def tree_from(x):
-	if isinstance(x, str):
-		return Node(x, ())
-	if isinstance(x, list):
-		return List(tuple(map(tree_from, x)))
-	kind,*children = x
-	return Node(kind, tuple(map(tree_from, children)))
+tree_grammar = r"""
+	?start: tree
 
-def pattern_from(x):
-	if isinstance(x, str):
-		if x.startswith('$'):
-			return Wild(x[1:])
-		return Node(x, ())
-	if isinstance(x, list):
-		name,*children = x
-		if name.startswith('$'):
-			return SubList(name[1:], tuple(map(pattern_from, children)))
-		return List(tuple(map(pattern_from, children)))
-	kind,*children = x
-	return Node(kind, tuple(map(pattern_from, children)))
+	?tree: node | node_childless | list | sublist | wildcard
+
+	node: IDENT "(" tree* ")"
+	node_childless: IDENT
+	list: "[" tree* "]"
+	sublist: "$" IDENT "{" tree* "}"
+	wildcard: "$" IDENT
+
+	IDENT: /[^][(){}$\s]+/
+	%import common.CNAME
+	%import common.WS
+
+	%ignore WS
+"""
+
+class TreeTransformer(Transformer):
+	@v_args(inline=True)
+	def node(self, name, *children):
+		return Node(name, tuple(children))
+
+	@v_args(inline=True)
+	def node_childless(self, name):
+		return Node(name, ())
+
+	@v_args(inline=True)
+	def list(self, *children):
+		return List(tuple(children))
+
+	@v_args(inline=True)
+	def sublist(self, key, *children):
+		return SubList(key, tuple(children))
+
+	@v_args(inline=True)
+	def wildcard(self, key):
+		return Wild(key)
+
+parser = Lark(tree_grammar, parser='lalr',
+				   lexer='basic',
+				   propagate_positions=False,
+				   maybe_placeholders=False,
+				   transformer=TreeTransformer())
+
+parse_tree = parser.parse
 
 if __name__ == '__main__':
-	tree = tree_from(
-		['+',
-			'3',
-			'4',
-		]
-	)
-	pattern = pattern_from(
-		['$A', '+']
-	)
-	replacement = pattern_from(
-		['$A']
-	)
+	tree = parse_tree("[+ 3 4]")
+	pattern = parse_tree("$A {+}")
+	replacement = parse_tree("$A {}")
 
 	print(tree)
 	print()
