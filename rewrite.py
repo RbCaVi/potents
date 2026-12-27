@@ -232,11 +232,11 @@ tree_grammar = r"""
 class TreeTransformer(Transformer):
 	@v_args(inline=True)
 	def node(self, name, *children):
-		return Node(name, tuple(children))
+		return Node(str(name), tuple(children))
 
 	@v_args(inline=True)
 	def node_childless(self, name):
-		return Node(name, ())
+		return Node(str(name), ())
 
 	@v_args(inline=True)
 	def list(self, *children):
@@ -244,11 +244,11 @@ class TreeTransformer(Transformer):
 
 	@v_args(inline=True)
 	def sublist(self, key, *children):
-		return SubList(key, tuple(children))
+		return SubList(str(key), tuple(children))
 
 	@v_args(inline=True)
 	def wildcard(self, key):
-		return Wild(key)
+		return Wild(str(key))
 
 parser = Lark(tree_grammar, parser='lalr',
 				   lexer='basic',
@@ -259,7 +259,7 @@ parser = Lark(tree_grammar, parser='lalr',
 parse_tree = parser.parse
 
 if __name__ == '__main__':
-	tree = parse_tree("[+ 3 4]")
+	tree = parse_tree("a ([+ 3 4])")
 	pattern = parse_tree("$A {+}")
 	replacement = parse_tree("$A {}")
 
