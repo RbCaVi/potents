@@ -93,7 +93,7 @@ class Node(collections.namedtuple('Node', ['kind', 'children'])):
 		return Node(self.kind, tuple(map(f, self.children)))
 
 	def __str__(self):
-		return '\n'.join((self.kind, *map(str, self.children))).replace('\n', '\n|')
+		return '\n'.join((str(self.kind), *map(str, self.children))).replace('\n', '\n|')
 
 class List(collections.namedtuple('List', ['children'])):
 	@wrap_match
