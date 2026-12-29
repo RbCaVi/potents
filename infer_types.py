@@ -60,20 +60,20 @@ class WildCards(collections.namedtuple('WildCards', ['vars', 'types'])):
 		mapping = {}
 		next_types = dict(self.types)
 		#print('merge')
-		for otype_id1,otype_id2 in type_ids:
-			type_id3 = self._new_type_id()
+		type_ids = collections.deque((tid1, tid2, self._new_type_id()) for tid1,tid2 in type_ids)
+		while len(type_ids) > 0:
+			type_id1,type_id2,type_id3 = type_ids.popleft()
+			#print(f'{type_id1} [{mapping.get(type_id1, type_id1)}] # {type_id2} [{mapping.get(type_id2, type_id2)}] -> {type_id3}')
 
-			#print(f'{otype_id1} [{mapping.get(otype_id1, otype_id1)}] # {otype_id2} [{mapping.get(otype_id2, otype_id2)}] -> {type_id3}')
-
-			type_id1 = mapping.get(otype_id1, otype_id1)
-			type_id2 = mapping.get(otype_id2, otype_id2)
+			type_id1 = mapping.get(type_id1, type_id1)
+			type_id2 = mapping.get(type_id2, type_id2)
 
 			type3,extra = self.unify_type(next_types[type_id1], next_types[type_id2])
 			if type3 is None:
 				return None
 
-			for tid,t in extra:
-				next_types[tid] = t
+			for ttt in extra: # tung tung tung sahur
+				type_ids.append(ttt)
 
 			mapping[type_id1] = type_id3
 			mapping[type_id2] = type_id3
@@ -115,7 +115,7 @@ class WildCards(collections.namedtuple('WildCards', ['vars', 'types'])):
 						return None, ()
 					tid = self._new_type_id()
 					cs.append(tid)
-					extra += ((tid, c),) + ex
+					extra += ((c1, c2, tid),) + ex
 				if any(c is None for c in cs):
 					return None, ()
 				return WTypeList(tuple(cs)), extra
@@ -311,7 +311,7 @@ def deref_types(tree, data):
 	return tree.map(lambda tree: deref_types(tree, data))
 
 if __name__ == '__main__':
-	tree = rewrite.parse_tree("@ ([3] [4])")
+	tree = rewrite.parse_tree("@ ([3 x] [y 4])")
 
 	print(tree)
 	print()
