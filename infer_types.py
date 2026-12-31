@@ -261,15 +261,14 @@ def infer_types(tree):
 					for nodetype,childtypes in types[tree.kind]:
 						if len(childtypes) != len(wildss):
 							continue
-						x = WildCards({}, {})
-						ws = {}
-						for t in set([*childtypes, nodetype]):
-							x,(tid,) = x.add_types([type_from(t)])
-							ws[t] = tid
-						x = x.add_vars([(('__TOP__', i), ws[type]) for i,type in enumerate(childtypes)])
-						x = x.add_vars([('__TOP__', ws[nodetype])])
+						nts = [*{*childtypes, nodetype}]
+						x,tids = WildCards({}, {}).add_types([type_from(t) for t in nts])
+						ws = {t: tid for t,tid in zip(nts, tids)}
 						nid = next(node_id_seq)
-						x = x.add_vars([(('__NODE__', nid), ws[nodetype])])
+						x = x.add_vars(
+							[(('__TOP__', i), ws[type]) for i,type in enumerate(childtypes)] +
+							[('__TOP__', ws[nodetype]), (('__NODE__', nid), ws[nodetype])]
+						)
 						xy = WildCards.merge(x, data)
 						if xy is None:
 							continue
@@ -281,9 +280,8 @@ def infer_types(tree):
 					data,(tid,) = WildCards({}, {}).add_types([type_from(nodetype)])
 					if nodetype[0] == '$':
 						data = data.add_vars([(nodetype[1:], tid)])
-					data = data.add_vars([('__TOP__', tid)])
 					nid = next(node_id_seq)
-					data = data.add_vars([(('__NODE__', nid), tid)])
+					data = data.add_vars([('__TOP__', tid), (('__NODE__', nid), tid)])
 					yield rewrite.Node(TypedName(tree.kind, nid), ()), data
 	elif isinstance(tree, rewrite.List):
 		for childinfos in itertools.product(*[infer_types(c) for c in tree.children]):
