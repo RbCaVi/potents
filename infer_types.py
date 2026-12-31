@@ -144,12 +144,6 @@ class WildCards(collections.namedtuple('WildCards', ['vars', 'types'])):
 
 	def _flatten_type(self, type): # -> *WType
 		match type:
-			case WTypeExact(name):
-				yield self._new_type_id(), type # assuming its references came from this instance
-			case WTypeWild(key):
-				yield self._new_type_id(), type # assuming its references came from this instance
-			case WTypeList(children):
-				yield self._new_type_id(), type # assuming its references came from this instance
 			case TypeExact(name):
 				yield self._new_type_id(), WTypeExact(name)
 			case TypeWild(key):
@@ -157,13 +151,12 @@ class WildCards(collections.namedtuple('WildCards', ['vars', 'types'])):
 			case TypeList(children):
 				cids = []
 				for type in children:
-					it = self._flatten_type(type)
-					tid,wtype = next(it)
-					yield tid, wtype
-					cids.append(tid)
-					for tid,wtype in it:
+					for tid,wtype in self._flatten_type(type):
 						yield tid, wtype
+					cids.append(tid)
 				yield self._new_type_id(), WTypeList(cids)
+			case TypeRef(ref):
+				yield ref, self.types[ref]
 			case _:
 				assert False
 
@@ -171,12 +164,9 @@ class WildCards(collections.namedtuple('WildCards', ['vars', 'types'])):
 		next_types = dict(self.types)
 		tids = []
 		for type in types:
-			it = self._flatten_type(type)
-			tid,wtype = next(it)
-			next_types[tid] = wtype
-			tids.append(tid)
-			for tid,wtype in it:
+			for tid,wtype in self._flatten_type(type):
 				next_types[tid] = wtype
+			tids.append(tid)
 		return WildCards(self.vars, next_types), tids
 
 	def add_vars(self, vars):
@@ -232,6 +222,9 @@ class TypeWild(collections.namedtuple('TypeWild', ['key'])):
 	pass
 
 class TypeList(collections.namedtuple('TypeList', ['children'])):
+	pass
+
+class TypeRef(collections.namedtuple('TypeRef', ['ref'])):
 	pass
 
 types = {
@@ -297,7 +290,7 @@ def infer_types(tree):
 			childs,wildss = zip(*childinfos)
 			data = functools.reduce(WildCards.merge, (x.rename_vars([('__TOP__', ('__TOP__', i))]) for i,x in enumerate(wildss)), initial = WildCards({}, {}))
 			if data is not None:
-				data,(tid,) = data.add_types([WTypeList(tuple(data.vars[('__TOP__', i)] for i in range(len(wildss))))])
+				data,(tid,) = data.add_types([TypeList(tuple(TypeRef(data.vars[('__TOP__', i)]) for i in range(len(wildss))))])
 				data = data.add_vars([('__TOP__', tid)])
 				data = data.del_vars([('__TOP__', i) for i in range(len(wildss))])
 				yield rewrite.List(childs), data
